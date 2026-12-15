@@ -1,0 +1,223 @@
+[
+  {
+    "key": "ssh_e1",
+    "family": "ssh_failed",
+    "task": "Which IPs are brute-forcing our server? Tally the failed password attempts per IP from these sshd logs.",
+    "input": "Dec 14 03:00:00 web01 sshd[4000]: Failed password for invalid user oracle from 192.0.2.44 port 50000 ssh2\nDec 14 03:01:07 web01 sshd[4001]: Failed password for invalid user oracle from 192.0.2.44 port 50001 ssh2\nDec 14 03:02:14 web01 sshd[4002]: Accepted password for admin from 10.1.1.9 port 50002 ssh2\nDec 14 03:03:21 web01 sshd[4003]: Failed password for ubuntu from 45.33.12.8 port 50003 ssh2",
+    "expected": {
+      "192.0.2.44": 2,
+      "45.33.12.8": 1
+    }
+  },
+  {
+    "key": "ssh_e2",
+    "family": "ssh_failed",
+    "task": "Security review: from this secure log, build a per-IP count of failed SSH authentications.",
+    "input": "Dec 14 03:00:00 mail sshd[4000]: Failed password for root from 185.220.101.4 port 50000 ssh2\nDec 14 03:01:07 mail sshd[4001]: Connection closed by 185.220.101.4 port 50001 [preauth]\nDec 14 03:02:14 mail sshd[4002]: Failed password for root from 185.220.101.4 port 50002 ssh2\nDec 14 03:03:21 mail sshd[4003]: Failed password for invalid user guest from 91.240.118.2 port 50003 ssh2\nDec 14 03:04:28 mail sshd[4004]: Failed password for root from 185.220.101.4 port 50004 ssh2\nDec 14 03:05:35 mail sshd[4005]: Accepted password for ops from 10.0.0.8 port 50005 ssh2",
+    "expected": {
+      "185.220.101.4": 3,
+      "91.240.118.2": 1
+    }
+  },
+  {
+    "key": "ssh_e3",
+    "family": "ssh_failed",
+    "task": "How many times did each remote address fail to log in over SSH? Use this auth log and return {ip: failures}.",
+    "input": "Dec 14 03:00:00 vpn sshd[4000]: Accepted password for alice from 10.8.0.2 port 50000 ssh2\nDec 14 03:01:07 vpn sshd[4001]: Failed password for invalid user pi from 61.177.172.9 port 50001 ssh2\nDec 14 03:02:14 vpn sshd[4002]: Failed password for invalid user user from 61.177.172.9 port 50002 ssh2\nDec 14 03:03:21 vpn sshd[4003]: Failed password for alice from 10.8.0.3 port 50003 ssh2",
+    "expected": {
+      "61.177.172.9": 2,
+      "10.8.0.3": 1
+    }
+  },
+  {
+    "key": "disk_e1",
+    "family": "disk_alert",
+    "task": "Raise an alert for every mount point over 75% used in this df output; return the mount points, most full first.",
+    "input": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1         30G   24G  6.0G  80% /\n/dev/sdb1        1.0T  980G   44G  96% /srv/media\n/dev/sdc1        250G  100G  150G  40% /opt",
+    "expected": [
+      "/srv/media",
+      "/"
+    ]
+  },
+  {
+    "key": "disk_e2",
+    "family": "disk_alert",
+    "task": "Storage check: return the mount points whose Use% exceeds 85, ordered from fullest to least full.",
+    "input": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/xvda1        20G   18G  2.0G  88% /\n/dev/xvdf        100G   86G   14G  86% /var/log\n/dev/xvdg        500G  490G   10G  98% /var/lib/mysql\n/dev/xvdh         50G   42G  8.0G  85% /tmp",
+    "expected": [
+      "/var/lib/mysql",
+      "/",
+      "/var/log"
+    ]
+  },
+  {
+    "key": "disk_e3",
+    "family": "disk_alert",
+    "task": "List mounts that are more than 60% full according to this df -h output, highest usage first.",
+    "input": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        100G   61G   39G  61% /\n/dev/sda3        400G  100G  300G  25% /home\n/dev/sdb1        2.0T  1.5T  500G  75% /archive",
+    "expected": [
+      "/archive",
+      "/"
+    ]
+  },
+  {
+    "key": "tb_e1",
+    "family": "traceback",
+    "task": "Summarise this error log from production. Return a dict with keys exception, message, file and line (an int) for the innermost frame.",
+    "input": "Traceback (most recent call last):\n  File \"worker.py\", line 12, in main\n    sync()\n  File \"/usr/lib/python3.12/site-packages/requests/api.py\", line 73, in get\n    return request('get', url)\n  File \"/usr/lib/python3.12/site-packages/requests/adapters.py\", line 519, in send\n    raise ConnectionError(e, request=request)\nrequests.exceptions.ConnectionError: HTTPSConnectionPool(host='api.example.com', port=443): Max retries exceeded",
+    "expected": {
+      "exception": "requests.exceptions.ConnectionError",
+      "message": "HTTPSConnectionPool(host='api.example.com', port=443): Max retries exceeded",
+      "file": "/usr/lib/python3.12/site-packages/requests/adapters.py",
+      "line": 519
+    }
+  },
+  {
+    "key": "tb_e2",
+    "family": "traceback",
+    "task": "My import script failed. Extract the key facts from the stack trace. Return a dict with keys exception, message, file and line (an int) for the innermost frame.",
+    "input": "Traceback (most recent call last):\n  File \"scripts/import_csv.py\", line 27, in <module>\n    qty = int(row[2])\nValueError: invalid literal for int() with base 10: 'abc'",
+    "expected": {
+      "exception": "ValueError",
+      "message": "invalid literal for int() with base 10: 'abc'",
+      "file": "scripts/import_csv.py",
+      "line": 27
+    }
+  },
+  {
+    "key": "tb_e3",
+    "family": "traceback",
+    "task": "Parse this exception report for the bug tracker. Return a dict with keys exception, message, file and line (an int) for the innermost frame.",
+    "input": "Traceback (most recent call last):\n  File \"manage.py\", line 8, in <module>\n    main()\n  File \"reports/build.py\", line 55, in main\n    total = add(base, extra)\n  File \"utils/math_helpers.py\", line 5, in add\n    return a + b\nTypeError: unsupported operand type(s) for +: 'int' and 'str'",
+    "expected": {
+      "exception": "TypeError",
+      "message": "unsupported operand type(s) for +: 'int' and 'str'",
+      "file": "utils/math_helpers.py",
+      "line": 5
+    }
+  },
+  {
+    "key": "cl_e1",
+    "family": "changelog",
+    "task": "Prepare the changelog for v2.3: bucket these git log subjects by commit type (type -> descriptions, original order). Ignore the optional (scope) and the ! marker, and skip lines that are not conventional commits.",
+    "input": [
+      "feat(search): fuzzy matching",
+      "test: cover pagination",
+      "fix(search): crash on empty query",
+      "WIP stuff",
+      "feat: dark mode"
+    ],
+    "expected": {
+      "feat": [
+        "fuzzy matching",
+        "dark mode"
+      ],
+      "test": [
+        "cover pagination"
+      ],
+      "fix": [
+        "crash on empty query"
+      ]
+    }
+  },
+  {
+    "key": "cl_e2",
+    "family": "changelog",
+    "task": "Categorise this sprint's commits by conventional-commit type, returning a dict of type to descriptions in order. Ignore the optional (scope) and the ! marker, and skip lines that are not conventional commits.",
+    "input": [
+      "refactor(core)!: split engine module",
+      "ci: cache pip downloads",
+      "fix: typo in error message",
+      "Revert 'oops'"
+    ],
+    "expected": {
+      "refactor": [
+        "split engine module"
+      ],
+      "ci": [
+        "cache pip downloads"
+      ],
+      "fix": [
+        "typo in error message"
+      ]
+    }
+  },
+  {
+    "key": "cl_e3",
+    "family": "changelog",
+    "task": "Turn these commit subjects into grouped release notes: dict of type -> list of descriptions, original order. Ignore the optional (scope) and the ! marker, and skip lines that are not conventional commits.",
+    "input": [
+      "feat(api): add /health endpoint",
+      "feat(api): rate limiting",
+      "docs(api): document auth",
+      "fix(api)!: return 404 not 500"
+    ],
+    "expected": {
+      "feat": [
+        "add /health endpoint",
+        "rate limiting"
+      ],
+      "docs": [
+        "document auth"
+      ],
+      "fix": [
+        "return 404 not 500"
+      ]
+    }
+  },
+  {
+    "key": "ver_e1",
+    "family": "semver",
+    "task": "Which order were these package versions released in? Sort them ascending by semver, keeping the strings unchanged.",
+    "input": [
+      "4.0.0",
+      "3.11.2",
+      "3.9.18",
+      "3.11.10",
+      "3.12.0"
+    ],
+    "expected": [
+      "3.9.18",
+      "3.11.2",
+      "3.11.10",
+      "3.12.0",
+      "4.0.0"
+    ]
+  },
+  {
+    "key": "ver_e2",
+    "family": "semver",
+    "task": "List these Docker image tags with the newest semantic version first (numeric comparison, original strings).",
+    "input": [
+      "v1.0.9",
+      "v1.0.10",
+      "v0.99.0",
+      "v1.1.0"
+    ],
+    "expected": [
+      "v1.1.0",
+      "v1.0.10",
+      "v1.0.9",
+      "v0.99.0"
+    ]
+  },
+  {
+    "key": "ver_e3",
+    "family": "semver",
+    "task": "Put these dependency versions in ascending semantic-version order (numeric MAJOR.MINOR.PATCH, strings unchanged).",
+    "input": [
+      "2.31.0",
+      "2.4.1",
+      "2.28.2",
+      "2.4.0",
+      "10.0.0"
+    ],
+    "expected": [
+      "2.4.0",
+      "2.4.1",
+      "2.28.2",
+      "2.31.0",
+      "10.0.0"
+    ]
+  }
+]

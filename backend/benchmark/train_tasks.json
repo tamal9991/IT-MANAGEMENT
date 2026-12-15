@@ -1,0 +1,150 @@
+[
+  {
+    "key": "ssh_t1",
+    "family": "ssh_failed",
+    "task": "Count failed SSH login attempts per source IP in this auth.log. Return a dict mapping IP to count.",
+    "input": "Dec 14 03:00:00 srv sshd[4000]: Failed password for root from 203.0.113.7 port 50000 ssh2\nDec 14 03:01:07 srv sshd[4001]: Failed password for root from 203.0.113.7 port 50001 ssh2\nDec 14 03:02:14 srv sshd[4002]: Accepted password for deploy from 10.0.0.5 port 50002 ssh2\nDec 14 03:03:21 srv sshd[4003]: Failed password for invalid user admin from 198.51.100.23 port 50003 ssh2\nDec 14 03:04:28 srv sshd[4004]: Failed password for root from 203.0.113.7 port 50004 ssh2",
+    "expected": {
+      "203.0.113.7": 3,
+      "198.51.100.23": 1
+    }
+  },
+  {
+    "key": "ssh_t2",
+    "family": "ssh_failed",
+    "task": "Parse these sshd log lines and report how many failed password attempts came from each IP address (dict ip -> count).",
+    "input": "Dec 14 03:00:00 db01 sshd[4000]: Failed password for invalid user test from 45.33.12.8 port 50000 ssh2\nDec 14 03:01:07 db01 sshd[4001]: Connection closed by 45.33.12.8 port 50001 [preauth]\nDec 14 03:02:14 db01 sshd[4002]: Failed password for postgres from 45.33.12.8 port 50002 ssh2\nDec 14 03:03:21 db01 sshd[4003]: Failed password for ubuntu from 192.0.2.10 port 50003 ssh2",
+    "expected": {
+      "45.33.12.8": 2,
+      "192.0.2.10": 1
+    }
+  },
+  {
+    "key": "disk_t1",
+    "family": "disk_alert",
+    "task": "From this df -h output, list the mount points using more than 80% of their disk, highest usage first.",
+    "input": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1         50G   45G  5.0G  90% /\n/dev/sda2        200G   90G  110G  45% /home\n/dev/sdb1        500G  420G   80G  84% /var/lib/docker\n/dev/sdc1        1.0T  830G  194G  81% /backup",
+    "expected": [
+      "/",
+      "/var/lib/docker",
+      "/backup"
+    ]
+  },
+  {
+    "key": "disk_t2",
+    "family": "disk_alert",
+    "task": "Which filesystems in this df -h report are above 90% full? Return their mount points sorted by usage, highest first.",
+    "input": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2   100G   95G  5.0G  95% /\n/dev/nvme1n1     2.0T  1.8T  200G  91% /data\ntmpfs            7.8G     0  7.8G   0% /dev/shm\n/dev/nvme0n1p1   512M  460M   52M  90% /boot",
+    "expected": [
+      "/",
+      "/data"
+    ]
+  },
+  {
+    "key": "tb_t1",
+    "family": "traceback",
+    "task": "Triage this Python traceback. Return a dict with keys exception, message, file and line (an int) for the innermost frame.",
+    "input": "Traceback (most recent call last):\n  File \"app/main.py\", line 42, in <module>\n    run()\n  File \"app/main.py\", line 30, in run\n    total = compute(items)\n  File \"app/billing.py\", line 17, in compute\n    return sum(i[\"price\"] for i in items) / len(items)\nZeroDivisionError: division by zero",
+    "expected": {
+      "exception": "ZeroDivisionError",
+      "message": "division by zero",
+      "file": "app/billing.py",
+      "line": 17
+    }
+  },
+  {
+    "key": "tb_t2",
+    "family": "traceback",
+    "task": "Where did this crash happen and why? Return a dict with keys exception, message, file and line (an int) for the innermost frame.",
+    "input": "Traceback (most recent call last):\n  File \"services/api.py\", line 120, in handle\n    user = load_user(req)\n  File \"services/auth.py\", line 88, in load_user\n    return cache[req[\"user_id\"]]\nKeyError: 'user_id'",
+    "expected": {
+      "exception": "KeyError",
+      "message": "'user_id'",
+      "file": "services/auth.py",
+      "line": 88
+    }
+  },
+  {
+    "key": "cl_t1",
+    "family": "changelog",
+    "task": "Group these conventional commit messages by type into a dict of type -> list of descriptions, keeping their order. Ignore the optional (scope) and the ! marker, and skip lines that are not conventional commits.",
+    "input": [
+      "feat(auth): add OAuth login",
+      "fix: handle empty cart",
+      "docs: update README",
+      "feat!: drop Python 3.8 support",
+      "Merge branch 'main'"
+    ],
+    "expected": {
+      "feat": [
+        "add OAuth login",
+        "drop Python 3.8 support"
+      ],
+      "fix": [
+        "handle empty cart"
+      ],
+      "docs": [
+        "update README"
+      ]
+    }
+  },
+  {
+    "key": "cl_t2",
+    "family": "changelog",
+    "task": "Build release-notes sections from these commits: a dict mapping each commit type to its descriptions in order. Ignore the optional (scope) and the ! marker, and skip lines that are not conventional commits.",
+    "input": [
+      "fix(ui): button overlap on mobile",
+      "chore: bump deps",
+      "fix: null check in parser",
+      "perf(db): add index on email"
+    ],
+    "expected": {
+      "fix": [
+        "button overlap on mobile",
+        "null check in parser"
+      ],
+      "chore": [
+        "bump deps"
+      ],
+      "perf": [
+        "add index on email"
+      ]
+    }
+  },
+  {
+    "key": "ver_t1",
+    "family": "semver",
+    "task": "Sort these semantic version strings from oldest to newest (compare MAJOR.MINOR.PATCH numerically, keep the strings as given).",
+    "input": [
+      "1.10.0",
+      "1.2.3",
+      "1.2.10",
+      "0.9.1",
+      "2.0.0"
+    ],
+    "expected": [
+      "0.9.1",
+      "1.2.3",
+      "1.2.10",
+      "1.10.0",
+      "2.0.0"
+    ]
+  },
+  {
+    "key": "ver_t2",
+    "family": "semver",
+    "task": "Order these release tags newest first by semantic version (numeric MAJOR.MINOR.PATCH, keep the original strings).",
+    "input": [
+      "v3.1.0",
+      "v3.0.12",
+      "v10.0.0",
+      "v3.0.2"
+    ],
+    "expected": [
+      "v10.0.0",
+      "v3.1.0",
+      "v3.0.12",
+      "v3.0.2"
+    ]
+  }
+]

@@ -1,0 +1,91 @@
+"""API + WebSocket with FakeLLM. Uses the live library of the throwaway test data folder."""
+import json
+
+from fastapi.testclient import TestClient
+
+from app import llm
+from app.main import app
+from tests.test_nodes import CRITIC_OK, GOOD_TOOL_REPLY
+
+client = TestClient(app)
+
+
+def test_health_and_reset():
+    assert client.get("/api/health").json()["app"] == "IT Management"
+    assert client.post("/api/reset").json() == {"status": "ok"}
+    assert client.get("/api/skills").json() == []
+
+
+def test_ws_streams_events_then_done():
+    client.post("/api/reset")
+    pick = json.dumps({"skill": "double_it", "kwargs": {"x": "$INPUT"}})
+    llm.set_fake(llm.FakeLLM([GOOD_TOOL_REPLY, CRITIC_OK, pick]))
+    try:
+        with client.websocket_connect("/ws/run") as ws:
+            ws.send_text(json.dumps({"task": "Double this number", "input": 4, "expected": 8}))
+            msgs = []
+            while not msgs or msgs[-1]["type"] != "done":
+                msgs.append(json.loads(ws.receive_text()))
+    finally:
+        llm.set_fake(None)
+    types = [m["type"] for m in msgs]
+    assert types[0] == "task_started" and "skill_saved" in types
+    assert msgs[-1]["status"] == "solved" and msgs[-1]["output"] == 8
+
+    assert [s["name"] for s in client.get("/api/skills").json()] == ["double_it"]
+    task = client.get("/api/tasks").json()[0]
+    assert task["status"] == "solved" and task["input"] == 4 and task["result"] == 8
+    detail = client.get(f"/api/tasks/{task['id']}").json()
+    assert detail["events"][0]["type"] == "task_started" and detail["events"][-1]["type"] == "solved"
+    assert client.get("/api/tasks/999999").status_code == 404
+    assert client.get("/api/stats").json()[-1]["rolling_success"] > 0
+    assert set(client.get("/api/benchmark").json()) == {"cold", "trained", "totals"}
+    assert "double_it" in [t["name"] for t in client.get("/api/tools").json()]
+    assert client.get("/api/tools?library=bench_cold").status_code == 400
+    run = next(m for m in msgs if m["type"] == "test_run")
+    assert run["data"]["tool"]["name"] == "double_it" and "ts" in run
+
+
+def test_ws_rejects_bad_request():
+    with client.websocket_connect("/ws/run") as ws:
+        ws.send_text(json.dumps({"task": "  "}))
+        assert json.loads(ws.receive_text())["type"] == "error"
+
+
+def test_sandbox_status_is_on():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    data = TestClient(app).get("/api/sandbox").json()
+    assert data["on"] is True and data["network"] == "none" and data["engine"].startswith("Docker")
+
+
+def test_cross_site_requests_refused():
+    import pytest
+    from fastapi.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+    from app.main import app
+    c = TestClient(app)
+    assert c.post("/api/reset", headers={"Origin": "https://evil.example"}).status_code == 403
+    assert c.get("/api/health", headers={"Host": "evil.example"}).status_code == 400  # DNS rebinding
+    with pytest.raises(WebSocketDisconnect):
+        with c.websocket_connect("/ws/run", headers={"Origin": "https://evil.example"}) as ws:
+            ws.receive_text()
+
+
+def test_ws_rejects_bad_mode_and_huge_task():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    for msg in ({"task": "x", "mode": "root"}, {"task": "x" * 5000}):
+        with c.websocket_connect("/ws/run") as ws:
+            ws.send_json(msg)
+            assert "Bad request" in ws.receive_json()["message"]
+
+
+def test_graph_endpoint_has_every_branch():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    g = TestClient(app).get("/api/graph").json()
+    edges = {(e["source"], e["target"]) for e in g["edges"]}
+    assert ("verify", "write_tool") in edges and ("review_tool", "save_skill") in edges
+    assert ("save_skill", "search_skills") in edges and ("test_tool", "write_tool") in edges

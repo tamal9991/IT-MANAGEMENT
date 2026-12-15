@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Design: plain and professional. Solid neutral greys, one blue accent (the `brick` token, kept by
+   name so every page picks the colour up without edits), no gradients, glows or blur.
+   Note: the slate/blue/... shades the older pages use are remapped here instead of rewriting them.
+   light-dark() makes every utility follow the OS light/dark setting. */
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-ink: light-dark(#111827, #e5e7eb);
+  --color-paper: light-dark(#f7f8fa, #0d1117);
+  --color-panel: light-dark(#ffffff, #151a23);
+  --color-stone: light-dark(#ffffff, #10141b);
+  --color-soft: light-dark(#f1f3f6, #1c222d);
+  --color-line: light-dark(#e3e6eb, #262d3a);
+  --color-muted: light-dark(#4b5563, #9ca3af);
+  --color-faint: light-dark(#6b7280, #737b88);
+  --color-brick: light-dark(#2563eb, #8ab8fa);          /* accent: blue (text, icons, outlines) */
+  --color-brick-soft: light-dark(#eaf1fe, #172a45);
+  --color-accent: light-dark(#2563eb, #60a5fa);         /* solid fill for primary buttons */
+  --color-on-accent: light-dark(#ffffff, #0b1220);      /* text on that fill: 7.4:1 in dark mode */
+  --color-glow: light-dark(#0e7490, #22a9c9);           /* second accent, used sparingly */
+  --color-ok: light-dark(#047857, #34d399);
+  --color-ok-soft: light-dark(#e7f6ef, #13261f);
+  --color-warn: light-dark(#a15c00, #fbbf24);
+  --color-warn-soft: light-dark(#fbf0df, #2a2214);
+  --color-code: #0b0e14;
+  /* chart series, validated for colour-blind separation and contrast (dataviz validator) */
+  --color-chart-a: light-dark(#c46a12, #d9822b);        /* cold / baseline: orange */
+  --color-chart-b: light-dark(#2563eb, #4c8df6);        /* trained / highlight: blue */
+
+  /* remapped defaults used by the older pages */
+  --color-white: light-dark(#ffffff, #151a23);
+  --color-slate-50: light-dark(#f7f8fa, #131820);
+  --color-slate-100: light-dark(#f1f3f6, #1c222d);
+  --color-slate-200: light-dark(#e3e6eb, #262d3a);
+  --color-slate-300: light-dark(#cfd4dc, #333b4a);
+  --color-slate-400: light-dark(#6b7280, #737b88);
+  --color-slate-500: light-dark(#5b6472, #8b93a1);
+  --color-slate-600: light-dark(#4b5563, #9ca3af);
+  --color-slate-700: light-dark(#374151, #c7ccd4);
+  --color-slate-800: light-dark(#1f2937, #dde1e7);
+  --color-slate-900: light-dark(#111827, #e5e7eb);
+  --color-blue-50: light-dark(#f1f3f6, #1c222d);
+  --color-blue-100: light-dark(#e8eaf0, #222936);
+  --color-blue-500: light-dark(#2563eb, #8ab8fa);
+  --color-blue-600: light-dark(#2563eb, #60a5fa);
+  --color-blue-700: light-dark(#1d4ed8, #8ab8fa);
+  --color-blue-800: light-dark(#111827, #e5e7eb);
+  --color-green-50: light-dark(#e7f6ef, #13261f);
+  --color-green-100: light-dark(#e7f6ef, #13261f);
+  --color-green-600: light-dark(#047857, #34d399);
+  --color-green-700: light-dark(#047857, #34d399);
+  --color-green-800: light-dark(#065f46, #6ee7b7);
+  --color-red-50: light-dark(#fdecec, #2a1617);
+  --color-red-100: light-dark(#fdecec, #2a1617);
+  --color-red-200: light-dark(#f6c5c5, #4a2023);
+  --color-red-300: light-dark(#ee9c9c, #6b2a2e);
+  --color-red-600: light-dark(#dc2626, #f87171);
+  --color-red-700: light-dark(#b91c1c, #fca5a5);
+  --color-red-800: light-dark(#991b1b, #fecaca);
+  --color-amber-50: light-dark(#fbf0df, #2a2214);
+  --color-amber-600: light-dark(#a15c00, #fbbf24);
+  --color-violet-50: light-dark(#eaf1fe, #172a45);
+  --color-violet-600: light-dark(#2563eb, #8ab8fa);
+  --color-violet-700: light-dark(#1d4ed8, #93c5fd);
+}
+
+/* in the base layer, so Tailwind utilities (e.g. focus-visible:outline-none) can override */
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font: 15px/1.6 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brick);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-brick-soft);
+  }
+  details > summary {
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* The names below are kept so the pages need no edits; they are plain now. */
+@utility text-gradient {
+  color: var(--color-brick);
+}
+
+@utility bg-accent-gradient {
+  background: var(--color-accent);
+}
+
+@utility glow-ring {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 1px var(--color-line);
+}
