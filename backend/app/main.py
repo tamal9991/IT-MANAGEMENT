@@ -1,8 +1,10 @@
 """FastAPI app: REST endpoints for the UI + a WebSocket that streams agent steps live."""
 import asyncio
+import hmac
 import json
 import threading
 import time
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,15 +25,54 @@ WORKSPACE = "workspace"  # sandbox-mode tasks: shown in history, kept out of the
 RUN_MODES = ("auto", "tools", "sandbox")
 TOOL_LIBRARIES = ("live", "bench_train")  # throwaway cold-benchmark libraries are not shown
 ROLLING_WINDOW = 5
-ALLOWED_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]  # testserver: FastAPI TestClient
+LOCAL_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}
+LOCAL_HOSTS = ["localhost", "127.0.0.1", "testserver"]  # testserver: FastAPI TestClient
+MIN_ACCESS_CODE = 12
+OPEN_PATHS = {"/api/health"}  # lets the UI see that a sleeping server is awake again
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 MAX_TASK_CHARS = 4000
 MAX_INPUT_CHARS = 200_000
 MAX_CONCURRENT_RUNS = 2  # each run can hold a container and spend LLM quota
 _run_slots = threading.BoundedSemaphore(MAX_CONCURRENT_RUNS)
 
+
+def access_lists(public_url: str, backend_host: str = "") -> tuple[set[str], list[str]]:
+    """Allowed (origins, hosts): this computer, the one exact https site in PUBLIC_URL, and the backend's own host."""
+    hosts = [*LOCAL_HOSTS, backend_host] if backend_host else LOCAL_HOSTS
+    if not public_url:
+        return LOCAL_ORIGINS, hosts
+    url = urlsplit(public_url)
+    if url.scheme != "https" or not url.hostname or "*" in url.hostname:
+        raise ValueError("PUBLIC_URL must be one full https address, e.g. https://my-demo.vercel.app")
+    return LOCAL_ORIGINS | {f"https://{url.netloc.lower()}"}, [*hosts, url.hostname]
+
+
+def check_access_code(code: str, backend_host: str) -> None:
+    """Refuse to start on a public host without a real access code: the app has no user accounts."""
+    if (backend_host or code) and len(code) < MIN_ACCESS_CODE:
+        raise ValueError(f"Set ACCESS_CODE to at least {MIN_ACCESS_CODE} characters")
+
+
+def _code_ok(code: object) -> bool:
+    if not config.ACCESS_CODE:
+        return True
+    return isinstance(code, str) and hmac.compare_digest(code.encode(), config.ACCESS_CODE.encode())
+
+
+check_access_code(config.ACCESS_CODE, config.BACKEND_HOST)
+ALLOWED_ORIGINS, ALLOWED_HOSTS = access_lists(config.PUBLIC_URL, config.BACKEND_HOST)
+
 app = FastAPI(title=APP_NAME)
+
+
+@app.middleware("http")
+async def require_access_code(request: Request, call_next):
+    # added before CORS, so it runs inside it and the browser can read the 401
+    if request.url.path not in OPEN_PATHS and not _code_ok(request.headers.get("x-access-code")):
+        return JSONResponse({"detail": "access code required"}, status_code=401)
+    return await call_next(request)
+
+
 app.add_middleware(CORSMiddleware, allow_origins=sorted(ALLOWED_ORIGINS),
                    allow_methods=["*"], allow_headers=["*"])
 # DNS rebinding: a foreign domain that resolves to 127.0.0.1 still sends its own Host header
@@ -212,7 +253,11 @@ async def ws_run(ws: WebSocket):
         return
     await ws.accept()
     try:
-        req = _parse_request(await ws.receive_text())
+        raw = await ws.receive_text()
+        msg = json.loads(raw)
+        if not _code_ok(msg.get("access_code") if isinstance(msg, dict) else None):
+            raise ValueError("wrong or missing access code")
+        req = _parse_request(raw)
     except (ValueError, json.JSONDecodeError) as e:
         await ws.send_text(json.dumps({"type": "error", "message": f"Bad request: {e}"}))
         await ws.close()

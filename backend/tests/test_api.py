@@ -1,9 +1,10 @@
 """API + WebSocket with FakeLLM. Uses the live library of the throwaway test data folder."""
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app import llm
+from app import llm, main
 from app.main import app
 from tests.test_nodes import CRITIC_OK, GOOD_TOOL_REPLY
 
@@ -89,3 +90,46 @@ def test_graph_endpoint_has_every_branch():
     edges = {(e["source"], e["target"]) for e in g["edges"]}
     assert ("verify", "write_tool") in edges and ("review_tool", "save_skill") in edges
     assert ("save_skill", "search_skills") in edges and ("test_tool", "write_tool") in edges
+
+
+def test_access_lists_stay_local_unless_a_public_url_is_set():
+    origins, hosts = main.access_lists("")
+    assert all("localhost" in o or "127.0.0.1" in o for o in origins)
+    origins, hosts = main.access_lists("https://My-Demo.trycloudflare.com/")
+    assert "https://my-demo.trycloudflare.com" in origins and "my-demo.trycloudflare.com" in hosts
+    assert "https://evil.example" not in origins and "*" not in hosts
+
+
+@pytest.mark.parametrize("bad", ["http://demo.example.com", "demo.example.com", "https://*", "*", "https://*.example.com"])
+def test_access_lists_refuse_unsafe_public_urls(bad):
+    with pytest.raises(ValueError):
+        main.access_lists(bad)
+
+
+def test_access_lists_allow_the_render_host_but_not_as_an_origin():
+    origins, hosts = main.access_lists("https://ui.vercel.app", "api.onrender.com")
+    assert "api.onrender.com" in hosts and "https://api.onrender.com" not in origins
+
+
+def test_public_host_needs_a_long_access_code():
+    main.check_access_code("", "")  # local use: no code
+    main.check_access_code("a-long-enough-code", "api.onrender.com")
+    for code, host in [("", "api.onrender.com"), ("short", "api.onrender.com"), ("short", "")]:
+        with pytest.raises(ValueError):
+            main.check_access_code(code, host)
+
+
+def test_access_code_guards_the_api_and_the_websocket(monkeypatch):
+    monkeypatch.setattr(main.config, "ACCESS_CODE", "correct-horse-battery")
+    origin = {"Origin": "http://localhost:5173"}
+    assert client.get("/api/health").status_code == 200
+    refused = client.get("/api/tasks", headers=origin)
+    assert refused.status_code == 401 and refused.headers["access-control-allow-origin"] == origin["Origin"]
+    assert client.post("/api/reset", headers={"X-Access-Code": "wrong"}).status_code == 401
+    assert client.get("/api/tasks", headers={"X-Access-Code": "correct-horse-battery"}).status_code == 200
+    preflight = client.options("/api/tasks", headers={**origin, "Access-Control-Request-Method": "GET",
+                                                      "Access-Control-Request-Headers": "x-access-code"})
+    assert preflight.status_code == 200
+    with client.websocket_connect("/ws/run") as ws:
+        ws.send_text(json.dumps({"task": "hi", "access_code": "wrong"}))
+        assert "access code" in ws.receive_json()["message"]

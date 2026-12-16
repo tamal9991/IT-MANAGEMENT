@@ -47,3 +47,5 @@ Thumbs.db
 design/
 frontend/README.md
 backend/ws_client.py
+
+material/

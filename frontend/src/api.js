@@ -1,18 +1,35 @@
 import { useEffect, useState } from 'react'
 
 
-// Talks to the FastAPI backend through the Vite proxy (/api and /ws).
+// Talks to the FastAPI backend: through the Vite proxy on this computer, or at VITE_API_URL when deployed.
+export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+const CODE_KEY = 'itm-access-code'
+
+export const saveAccessCode = (code) => sessionStorage.setItem(CODE_KEY, code)
+const accessCode = () => sessionStorage.getItem(CODE_KEY) ?? ''
+const authHeaders = () => (accessCode() ? { 'X-Access-Code': accessCode() } : {})
+
+// 'ok', 'code' (access code needed) or 'offline' (e.g. a free server still waking up)
+export async function checkAccess() {
+  try {
+    const res = await fetch(`${API_URL}/api/graph`, { headers: authHeaders() })
+    if (res.status === 401) return 'code'
+    return res.ok ? 'ok' : 'offline'
+  } catch {
+    return 'offline'
+  }
+}
 
 export async function getJson(path) {
-  const res = await fetch(path)
+  const res = await fetch(API_URL + path, { headers: authHeaders() })
   if (!res.ok) throw new Error(`${path} failed: ${res.status}`)
   return res.json()
 }
 
 export async function postJson(path, body) {
-  const init = body === undefined ? { method: 'POST' }
-    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-  const res = await fetch(path, init)
+  const init = body === undefined ? { method: 'POST', headers: authHeaders() }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(body) }
+  const res = await fetch(API_URL + path, init)
   if (!res.ok) throw new Error(`${path} failed: ${res.status}`)
   return res.json()
 }
@@ -21,10 +38,10 @@ export async function postJson(path, body) {
 // Resolves with the final {type: "done", ...} message.
 export function runTask(payload, onEvent) {
   return new Promise((resolve, reject) => {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    const ws = new WebSocket(`${proto}://${location.host}/ws/run`)
+    const base = (API_URL || location.origin).replace(/^http/, 'ws') // https -> wss
+    const ws = new WebSocket(`${base}/ws/run`)
     let finished = false
-    ws.onopen = () => ws.send(JSON.stringify(payload))
+    ws.onopen = () => ws.send(JSON.stringify({ ...payload, access_code: accessCode() }))
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data)
       onEvent(msg)
@@ -33,7 +50,7 @@ export function runTask(payload, onEvent) {
         resolve(msg)
       }
     }
-    ws.onerror = () => reject(new Error('Connection to the backend failed. Is uvicorn running?'))
+    ws.onerror = () => reject(new Error('Connection to the backend failed. Is the server running?'))
     ws.onclose = () => {
       if (!finished) reject(new Error('Connection closed before the task finished'))
     }

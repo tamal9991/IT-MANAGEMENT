@@ -23,7 +23,7 @@ Run these from the project folder.
 - **Install the backend**
   ```bash
   cd backend
-  python -m pip install fastapi "uvicorn[standard]" langgraph chromadb openai python-dotenv pytest httpx websockets
+  python -m pip install -r requirements.txt
   ```
 - **Add your API key**: copy the example file, then set `LLM_API_KEY` in `.env`
   ```bash
@@ -57,6 +57,26 @@ Use two terminals, both starting in the project folder.
 - **Open** http://localhost:5173
 
 The sandbox image builds itself the first time it is needed.
+
+## Share a demo link (optional)
+
+The app has no login, so always limit the link to your own email with `--allowed-mail`.
+
+- **Start the tunnel** (needs [cloudflared](https://github.com/cloudflare/cloudflared))
+  ```bash
+  cloudflared tunnel --url http://localhost:5173 --allowed-mail you@example.com
+  ```
+- **Set the link** it prints as `PUBLIC_URL` in `backend/.env`, then restart the backend
+- **Open the link.** It changes each time the tunnel restarts
+
+## Deploy (Vercel + Render, free)
+
+Render has no Docker engine, so the sandbox is off there. Chat and the pages work; writing and running tools
+needs the local setup.
+
+- **Render**: new Web Service, root directory `backend`, runtime Docker, plan Free. Variables: `LLM_API_KEY`,
+  `LLM_MODEL`, `ACCESS_CODE`, `PUBLIC_URL` (the Vercel address)
+- **Vercel**: new project, root directory `frontend`. Variable: `VITE_API_URL` (the Render address)
 
 ## Other commands
 
@@ -101,7 +121,7 @@ task → search saved tools → try → check ─ pass ─► done
 - All generated code runs in Docker with no network, no host folders, no root and limited memory and CPU.
 - Web pages are fetched by the backend, only from public sites whose full URL is in the task.
 - The API key stays in `backend/.env`, which git ignores.
-- **There is no login, so run it on your own computer only.**
+- There are no user accounts. A deployed copy needs an `ACCESS_CODE`.
 
 ## Settings (`backend/.env`)
 
@@ -113,6 +133,8 @@ task → search saved tools → try → check ─ pass ─► done
 | `LLM_CACHE` | `1` saves replies on disk to save quota |
 | `CRITIC` | `1` turns on the second LLM review |
 | `FETCH_ALLOWED_DOMAINS` | Optional extra sites the agent may fetch, separated by commas |
+| `PUBLIC_URL` | Exact https address of the UI when shared online |
+| `ACCESS_CODE` | Password for the API, 12+ characters; required when deployed |
 
 ## Project layout
 
